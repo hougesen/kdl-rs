@@ -2,7 +2,7 @@ use crate::{
     cli::{FormatCommandArguments, read_stdin},
     config::KdlFmtConfig,
     error::KdlFmtError,
-    fs::{KDL_FILE_EXTENSION, setup_walker},
+    fs::find_files_to_handle,
     kdl::{format_kdl, parse_kdl},
     terminal::print_check_changed_file,
 };
@@ -31,47 +31,23 @@ pub fn run_from_args(
     args: &FormatCommandArguments,
     config: &KdlFmtConfig,
 ) -> Result<(), KdlFmtError> {
-    let mut paths = Vec::new();
+    let files = find_files_to_handle(args.input.as_slice());
+    let file_count = files.len();
 
-    for path in &args.input {
-        paths.push(std::path::PathBuf::from(path));
-    }
+    for file_path in files {
+        let input = std::fs::read_to_string(&file_path).map_err(KdlFmtError::Io)?;
 
-    if paths.is_empty() {
-        return Ok(());
-    }
+        let (parsed, version) = parse_kdl(&input, args.kdl_version)
+            .map_err(|error| KdlFmtError::ParseKdl(Some(file_path.clone()), error))?;
 
-    let walker = setup_walker(paths);
+        let actual_config = KdlFmtConfig::get_editorconfig_or_default(config, &file_path);
 
-    let mut file_count = 0;
+        let format_config = actual_config.get_formatter_config();
 
-    for entry in walker {
-        let file_path = entry.path();
+        let formatted = format_kdl(parsed, &format_config, version);
 
-        if file_path.is_file()
-            && file_path
-                .extension()
-                .is_some_and(|ft| ft == KDL_FILE_EXTENSION)
-        {
-            let input = std::fs::read_to_string(file_path).map_err(KdlFmtError::Io)?;
-
-            let (parsed, version) = parse_kdl(&input, args.kdl_version)
-                .map_err(|error| KdlFmtError::ParseKdl(Some(file_path.to_path_buf()), error))?;
-
-            let actual_config = KdlFmtConfig::get_editorconfig_or_default(
-                config,
-                &std::path::PathBuf::from(entry.path()),
-            );
-
-            let format_config = actual_config.get_formatter_config();
-
-            let formatted = format_kdl(parsed, &format_config, version);
-
-            if formatted != input {
-                print_check_changed_file(file_path);
-
-                file_count += 1;
-            }
+        if formatted != input {
+            print_check_changed_file(&file_path);
         }
     }
 
