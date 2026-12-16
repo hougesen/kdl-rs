@@ -10,10 +10,10 @@ fn run_from_stdin(
     args: &FormatCommandArguments,
     config: &kdl::FormatConfig<'_>,
 ) -> Result<(), KdlFmtError> {
-    let input = read_stdin().map_err(KdlFmtError::ReadStdin)?;
+    let input = read_stdin().map_err(|source| KdlFmtError::ReadStdin { source })?;
 
-    let (parsed, version) =
-        parse_kdl(&input, args.kdl_version).map_err(|error| KdlFmtError::ParseKdl(None, error))?;
+    let (parsed, version) = parse_kdl(&input, args.kdl_version)
+        .map_err(|report| KdlFmtError::ParseKdl { path: None, report })?;
 
     let formatted = format_kdl(parsed, config, version);
 
@@ -28,27 +28,38 @@ fn run_from_args(
 ) -> Result<(), KdlFmtError> {
     let overall_start_time = std::time::Instant::now();
 
-    let files = find_files_to_handle(args.input.as_slice());
-    let file_count = files.len();
+    let file_paths = find_files_to_handle(args.input.as_slice());
+    let file_count = file_paths.len();
 
-    for file in files {
+    for file_path in file_paths {
         let file_start_time = std::time::Instant::now();
 
-        let input = std::fs::read_to_string(&file).map_err(KdlFmtError::ReadFile)?;
+        let input = std::fs::read_to_string(&file_path).map_err(|source| KdlFmtError::IoPath {
+            path: file_path.clone(),
+            context: "reading file".into(),
+            source,
+        })?;
 
-        let (parsed, version) = parse_kdl(&input, args.kdl_version)
-            .map_err(|error| KdlFmtError::ParseKdl(Some(file.clone()), error))?;
+        let (parsed, version) =
+            parse_kdl(&input, args.kdl_version).map_err(|report| KdlFmtError::ParseKdl {
+                path: Some(file_path.clone()),
+                report,
+            })?;
 
         let formatted = format_kdl(parsed, config, version);
 
         let time_elapsed = file_start_time.elapsed();
 
         if formatted == input {
-            print_format_unchanged_file(&file, time_elapsed);
+            print_format_unchanged_file(&file_path, time_elapsed);
         } else {
-            std::fs::write(&file, &formatted).map_err(KdlFmtError::WriteFile)?;
+            std::fs::write(&file_path, &formatted).map_err(|source| KdlFmtError::IoPath {
+                path: file_path.clone(),
+                context: "writing formatted file".into(),
+                source,
+            })?;
 
-            print_format_changed_file(&file, time_elapsed);
+            print_format_changed_file(&file_path, time_elapsed);
         }
     }
 

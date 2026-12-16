@@ -75,19 +75,31 @@ impl PartialConfig {
 
     #[inline]
     fn load_from_specific_path(path: &std::path::Path) -> Result<Self, KdlFmtError> {
-        let contents = std::fs::read_to_string(path).map_err(KdlFmtError::ReadConfig)?;
+        let contents = std::fs::read_to_string(path).map_err(|source| KdlFmtError::IoPath {
+            path: path.into(),
+            context: "reading config file".into(),
+            source,
+        })?;
 
         kdl::de::from_str(&contents)
             .into_diagnostic()
-            .map_err(KdlFmtError::DeserializeConfig)
+            .map_err(|report| KdlFmtError::ParseKdl {
+                path: Some(path.to_path_buf()),
+                report,
+            })
     }
 
     #[inline]
     fn load_config_from_kdlfmt_kdl() -> Result<Option<Self>, KdlFmtError> {
-        if let Ok(contents) = std::fs::read_to_string(Config::filename()) {
+        let path = std::path::Path::new(Config::filename());
+
+        if let Ok(contents) = std::fs::read_to_string(path) {
             return kdl::de::from_str(&contents)
                 .into_diagnostic()
-                .map_err(KdlFmtError::DeserializeConfig);
+                .map_err(|report| KdlFmtError::ParseKdl {
+                    path: Some(path.to_path_buf()),
+                    report,
+                });
         }
 
         Ok(None)

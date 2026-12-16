@@ -3,9 +3,17 @@ use miette::IntoDiagnostic;
 use crate::{cli::InitCommandArguments, error::KdlFmtError, formatting::format_kdl};
 
 pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
-    let path = std::path::Path::new(crate::config::Config::filename());
+    let config_path = std::path::Path::new(crate::config::Config::filename());
 
-    if !args.force && path.exists() {
+    if !args.force
+        && config_path
+            .try_exists()
+            .map_err(|source| KdlFmtError::IoPath {
+                path: config_path.into(),
+                context: "checking for an existing config file".into(),
+                source,
+            })?
+    {
         return Err(KdlFmtError::ConfigAlreadyExist);
     }
 
@@ -13,7 +21,7 @@ pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
 
     let doc = kdl::se::to_document(&config)
         .into_diagnostic()
-        .map_err(KdlFmtError::SerializeConfig)?;
+        .map_err(|report| KdlFmtError::SerializeKdl { report })?;
 
     let contents = format_kdl(
         doc,
@@ -21,5 +29,9 @@ pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
         args.kdl_version.unwrap_or_default(),
     );
 
-    std::fs::write(path, &contents).map_err(KdlFmtError::WriteConfig)
+    std::fs::write(config_path, &contents).map_err(|source| KdlFmtError::IoPath {
+        path: config_path.into(),
+        context: "writing config file".into(),
+        source,
+    })
 }
