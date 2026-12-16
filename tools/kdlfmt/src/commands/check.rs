@@ -2,8 +2,8 @@ use crate::{
     cli::{FormatCommandArguments, read_stdin},
     config::KdlFmtConfig,
     error::KdlFmtError,
+    formatting::{format_kdl, parse_kdl},
     fs::find_files_to_handle,
-    kdl::{format_kdl, parse_kdl},
     terminal::print_check_changed_file,
 };
 

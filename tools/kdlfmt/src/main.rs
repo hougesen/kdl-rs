@@ -7,8 +7,8 @@ mod cli;
 mod commands;
 mod config;
 mod error;
+mod formatting;
 mod fs;
-mod kdl;
 mod terminal;
 
 fn main() {

@@ -36,7 +36,7 @@ pub fn format_kdl(
 #[cfg(test)]
 mod test {
     use super::parse_kdl;
-    use crate::{cli::KdlVersion, kdl::format_kdl};
+    use crate::{cli::KdlVersion, formatting::format_kdl};
 
     #[test]
     fn it_should_be_reversible() {

@@ -1,4 +1,6 @@
-use crate::{cli::InitCommandArguments, config::KdlFmtConfig, error::KdlFmtError, kdl::format_kdl};
+use crate::{
+    cli::InitCommandArguments, config::KdlFmtConfig, error::KdlFmtError, formatting::format_kdl,
+};
 
 pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
     let config_path = std::path::Path::new(KdlFmtConfig::filename());
