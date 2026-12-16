@@ -1,28 +1,41 @@
 #[derive(Debug)]
 pub enum KdlFmtError {
-    Io(std::io::Error),
-    ParseKdl(Option<std::path::PathBuf>, miette::Error),
-    ReadStdin(std::io::Error),
     CheckModeChanges,
     ConfigAlreadyExist,
+    DeserializeConfig(miette::Report),
+    ParseKdl(Option<std::path::PathBuf>, miette::Error),
+    ReadConfig(std::io::Error),
+    ReadFile(std::io::Error),
+    ReadStdin(std::io::Error),
+    SerializeConfig(miette::Report),
+    WriteConfig(std::io::Error),
+    WriteFile(std::io::Error),
 }
 
-impl std::fmt::Display for KdlFmtError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for KdlFmtError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::Io(error) => error.fmt(f),
-            Self::ReadStdin(error) => write!(f, "Error reading input from stdin - {error}"),
-            Self::ParseKdl(maybe_path, error) => {
+            Self::CheckModeChanges => write!(
+                f,
+                "Some files are not formatted (check mode is on, so no files were changed)"
+            ),
+            Self::ConfigAlreadyExist => write!(f, "A config file already exists in this directory"),
+            Self::DeserializeConfig(err) => write!(f, "Could not parse the config file: {err}"),
+            Self::ParseKdl(maybe_path, err) => {
                 if let Some(path) = maybe_path {
-                    write!(f, "Error parsing file '{}' - {error:?}", path.display())
+                    write!(f, "Could not parse '{}' as KDL: {err:?}", path.display())
                 } else {
-                    write!(f, "Error parsing content - {error:?}")
+                    write!(f, "Could not parse the input as KDL: {err:?}")
                 }
             }
-            Self::CheckModeChanges => write!(f, "Found changes while running in check mode"),
-            Self::ConfigAlreadyExist => write!(f, "A config already exists in this directory"),
+            Self::ReadConfig(err) => write!(f, "Could not read the config file: {err}"),
+            Self::ReadFile(err) => write!(f, "Could not read the file: {err}"),
+            Self::ReadStdin(err) => write!(f, "Could not read from stdin: {err}"),
+            Self::SerializeConfig(err) => write!(f, "Could not serialize the config: {err}"),
+            Self::WriteConfig(err) => write!(f, "Could not write the config file: {err}"),
+            Self::WriteFile(err) => write!(f, "Could not write the file: {err}"),
         }
     }
 }
 
-impl std::error::Error for KdlFmtError {}
+impl core::error::Error for KdlFmtError {}

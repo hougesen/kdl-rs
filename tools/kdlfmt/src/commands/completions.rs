@@ -51,7 +51,7 @@ mod test_run {
 
             super::run(&args, &mut buffer);
 
-            assert!(!buffer.is_empty());
+            assert_ne!(buffer, [] as [u8; 0]);
         }
     }
 }

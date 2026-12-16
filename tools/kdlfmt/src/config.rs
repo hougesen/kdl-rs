@@ -1,130 +1,115 @@
-use ec4rs::property::IndentStyle;
-use kdl::{FormatConfig, KdlDocument};
+use miette::IntoDiagnostic;
 
-use crate::{error::KdlFmtError, kdl::parse_kdl};
+use crate::error::KdlFmtError;
 
-#[derive(Debug, Clone)]
-pub struct KdlFmtConfig {
-    from_kdlfmt_file: bool,
+pub struct Config {
     pub indent: String,
-    pub use_tabs: bool,
 }
 
-impl Default for KdlFmtConfig {
-    fn default() -> Self {
-        Self {
-            from_kdlfmt_file: false,
-            indent: FormatConfig::default().indent.to_string(),
-            use_tabs: false,
-        }
+impl Config {
+    #[inline]
+    pub fn load(path: Option<&std::path::Path>) -> Result<Self, KdlFmtError> {
+        let partial_config = PartialConfig::load(path)?;
+
+        Ok(Self {
+            indent: Self::construct_indent(partial_config.use_tabs, partial_config.indent_size),
+        })
     }
-}
 
-impl KdlFmtConfig {
+    #[inline]
+    fn construct_indent(use_tabs: Option<bool>, indent_size: Option<usize>) -> String {
+        let use_tabs = use_tabs.unwrap_or_default();
+
+        let indent_size = indent_size.unwrap_or(if use_tabs { 1 } else { 4 });
+
+        (0..indent_size)
+            .map(|_| if use_tabs { '\t' } else { ' ' })
+            .collect::<String>()
+    }
+
+    #[inline]
+    pub fn get_formatter_config(&self) -> kdl::FormatConfig<'_> {
+        kdl::FormatConfigBuilder::new().indent(&self.indent).build()
+    }
+
+    #[inline]
     pub const fn filename() -> &'static str {
         "kdlfmt.kdl"
     }
+}
 
-    fn parse_config(config: &str) -> miette::Result<KdlDocument> {
-        parse_kdl(config, None).map(|(doc, _version)| doc)
-    }
+#[derive(Default, serde::Deserialize, serde::Serialize)]
+pub struct PartialConfig {
+    pub indent_size: Option<usize>,
 
-    pub fn load(path: Option<&std::path::PathBuf>) -> Result<Self, KdlFmtError> {
-        let mut config = Self::default();
+    pub use_tabs: Option<bool>,
+}
 
-        let config_result = path.map_or_else(
-            || std::fs::read_to_string(Self::filename()),
-            std::fs::read_to_string,
-        );
-
-        if let Ok(config_str) = config_result {
-            // TODO: custom parse error
-            let doc = Self::parse_config(&config_str)
-                .map_err(|error| KdlFmtError::ParseKdl(None, error))?;
-
-            if doc
-                .get_arg(Self::use_tabs_key())
-                .and_then(kdl::KdlValue::as_bool)
-                == Some(true)
-            {
-                config.use_tabs = true;
-                config.indent = Self::get_indent(1, true);
-                config.from_kdlfmt_file = true;
-            }
-
-            if let Some(indent_size) = doc
-                .get_arg(Self::indent_size_key())
-                .and_then(kdl::KdlValue::as_integer)
-            {
-                config.indent = Self::get_indent(indent_size.max(1) as usize, config.use_tabs);
-                config.from_kdlfmt_file = true;
-            }
+impl PartialConfig {
+    #[inline]
+    fn load(path: Option<&std::path::Path>) -> Result<Self, KdlFmtError> {
+        if let Some(config_from_path) = path.map(Self::load_from_specific_path) {
+            return config_from_path;
         }
 
-        Ok(config)
-    }
-
-    pub fn get_indent(indent: usize, use_tabs: bool) -> String {
-        let mut spaces = String::new();
-
-        for _ in 0..indent {
-            if use_tabs {
-                spaces.push('\t');
-            } else {
-                spaces.push(' ');
-            }
+        if let Some(config) = Self::load_config_from_kdlfmt_kdl()? {
+            return Ok(config);
         }
 
-        spaces
-    }
-
-    pub const fn indent_size_key() -> &'static str {
-        "indent_size"
-    }
-
-    pub const fn use_tabs_key() -> &'static str {
-        "use_tabs"
-    }
-
-    pub fn get_editorconfig_or_default(&self, path: &std::path::Path) -> Self {
-        if !self.from_kdlfmt_file
-            && let Ok(mut properties) = ec4rs::properties_of(path)
-        {
-            properties.use_fallbacks();
-
-            let use_tabs = properties
-                .get::<IndentStyle>()
-                .is_ok_and(|indent_style| matches!(indent_style, IndentStyle::Tabs));
-
-            let indent_size = properties.get::<ec4rs::property::IndentSize>().map_or(
-                if use_tabs { 1 } else { self.indent.len() },
-                |value| match value {
-                    ec4rs::property::IndentSize::Value(value) => value,
-                    ec4rs::property::IndentSize::UseTabWidth => {
-                        if let Ok(ec4rs::property::TabWidth::Value(value)) =
-                            properties.get::<ec4rs::property::TabWidth>()
-                        {
-                            value
-                        } else {
-                            1
-                        }
-                    }
-                },
-            );
-
-            let indent = Self::get_indent(indent_size, use_tabs);
-
-            return Self {
-                use_tabs,
-                indent,
-                from_kdlfmt_file: false,
-            };
+        if let Some(config) = Self::load_config_from_editorconfig(path) {
+            return Ok(config);
         }
 
-        self.clone()
+        Ok(Self::default())
     }
 
-    pub fn get_formatter_config(&self) -> FormatConfig<'_> {
-        kdl::FormatConfig::builder().indent(&self.indent).build()
+    #[inline]
+    fn load_from_specific_path(path: &std::path::Path) -> Result<Self, KdlFmtError> {
+        let contents = std::fs::read_to_string(path).map_err(KdlFmtError::ReadConfig)?;
+
+        kdl::de::from_str(&contents)
+            .into_diagnostic()
+            .map_err(KdlFmtError::DeserializeConfig)
+    }
+
+    #[inline]
+    fn load_config_from_kdlfmt_kdl() -> Result<Option<Self>, KdlFmtError> {
+        if let Ok(contents) = std::fs::read_to_string(Config::filename()) {
+            return kdl::de::from_str(&contents)
+                .into_diagnostic()
+                .map_err(KdlFmtError::DeserializeConfig);
+        }
+
+        Ok(None)
+    }
+
+    #[inline]
+    fn load_config_from_editorconfig(path: Option<&std::path::Path>) -> Option<Self> {
+        ec4rs::properties_of(path.unwrap_or_else(|| std::path::Path::new("dummy.kdl")))
+            .ok()
+            .map(|properties| {
+                let use_tabs = properties
+                    .get::<ec4rs::property::IndentStyle>()
+                    .ok()
+                    .map(|indent_style| matches!(indent_style, ec4rs::property::IndentStyle::Tabs));
+
+                let indent_size = properties
+                    .get::<ec4rs::property::IndentSize>()
+                    .ok()
+                    .and_then(|value| match value {
+                        ec4rs::property::IndentSize::Value(value) => Some(value),
+                        ec4rs::property::IndentSize::UseTabWidth => properties
+                            .get::<ec4rs::property::TabWidth>()
+                            .ok()
+                            .map(|x| match x {
+                                ec4rs::property::TabWidth::Value(value) => value,
+                            }),
+                    });
+
+                Self {
+                    indent_size,
+                    use_tabs,
+                }
+            })
     }
 }

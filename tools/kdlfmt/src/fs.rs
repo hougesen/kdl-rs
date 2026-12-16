@@ -1,5 +1,3 @@
-use std::iter::Flatten;
-
 const KDLFMT_IGNORE_FILE_NAME: &str = ".kdlfmtignore";
 
 pub const KDL_FILE_EXTENSION: &str = "kdl";
@@ -43,7 +41,7 @@ pub fn find_files_to_handle(input_paths: &[String]) -> Vec<std::path::PathBuf> {
     files
 }
 
-fn setup_walker(mut paths: Vec<std::path::PathBuf>) -> Flatten<ignore::Walk> {
+fn setup_walker(mut paths: Vec<std::path::PathBuf>) -> core::iter::Flatten<ignore::Walk> {
     let path = paths.pop().unwrap_or_else(|| std::path::PathBuf::from("."));
 
     let mut walker = ignore::WalkBuilder::new(path);

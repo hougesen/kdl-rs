@@ -6,7 +6,6 @@ edition = "2024"
 description = "A code formatter for kdl documents."
 documentation = "https://github.com/kdl-org/kdl-rs/tree/main/tools/kdlfmt#readme"
 readme = "README.md"
-homepage = "https://github.com/kdl-org/kdl-rs/tree/main/tools/kdlfmt#readme"
 repository = "https://github.com/kdl-org/kdl-rs"
 license = "MIT"
 keywords = ["code-formatter", "formatter", "kdl", "pretty-printing"]
@@ -20,9 +19,10 @@ console = "0.16.4"
 ec4rs = "1.2.0"
 env_logger = "0.11.11"
 ignore = "0.4.33"
-kdl = { workspace = true, features = ["v1"] }
+kdl = { workspace = true, features = ["serde", "v1"] }
 log = "0.4.33"
-miette = { workspace = true, features = ["fancy"] }
+miette = { workspace = true, features = ["fancy", "serde"] }
+serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"

@@ -782,6 +782,7 @@ dependencies = [
  "log",
  "miette 7.6.0",
  "predicates",
+ "serde",
  "tempfile",
 ]
 
@@ -875,6 +876,7 @@ dependencies = [
  "cfg-if",
  "miette-derive 7.6.0",
  "owo-colors",
+ "serde",
  "supports-color",
  "supports-hyperlinks",
  "supports-unicode",
