@@ -19,10 +19,10 @@ pub fn parse_kdl(
 
 pub fn format_kdl(
     mut input: kdl::KdlDocument,
-    format_config: &kdl::FormatConfig,
+    config: &kdl::FormatConfig,
     version: KdlVersion,
 ) -> String {
-    input.autoformat_config(format_config);
+    input.autoformat_config(config);
 
     if KdlVersion::V1 == version {
         input.ensure_v1();

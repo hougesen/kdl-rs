@@ -1,25 +1,17 @@
 use miette::IntoDiagnostic;
 
-use crate::{
-    cli::InitCommandArguments,
-    config::{Config, PartialConfig},
-    error::KdlFmtError,
-    formatting::format_kdl,
-};
+use crate::{cli::InitCommandArguments, error::KdlFmtError, formatting::format_kdl};
 
 pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
-    let path = std::path::Path::new(Config::filename());
+    let path = std::path::Path::new(crate::config::Config::filename());
 
     if !args.force && path.exists() {
         return Err(KdlFmtError::ConfigAlreadyExist);
     }
 
-    let doc = kdl::se::to_document(&PartialConfig {
-        indent_size: Some(4),
-        use_tabs: Some(false),
-    })
-    .into_diagnostic()
-    .map_err(KdlFmtError::SerializeConfig)?;
+    let doc = kdl::se::to_document(&crate::config::PartialConfig::default())
+        .into_diagnostic()
+        .map_err(KdlFmtError::SerializeConfig)?;
 
     let contents = format_kdl(
         doc,

@@ -38,11 +38,21 @@ impl Config {
     }
 }
 
-#[derive(Default, serde::Deserialize, serde::Serialize)]
+#[derive(serde::Deserialize, serde::Serialize)]
 pub struct PartialConfig {
-    pub indent_size: Option<usize>,
+    indent_size: Option<usize>,
 
-    pub use_tabs: Option<bool>,
+    use_tabs: Option<bool>,
+}
+
+impl Default for PartialConfig {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            indent_size: Some(4),
+            use_tabs: Some(false),
+        }
+    }
 }
 
 impl PartialConfig {
