@@ -9,7 +9,9 @@ pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
         return Err(KdlFmtError::ConfigAlreadyExist);
     }
 
-    let doc = kdl::se::to_document(&crate::config::PartialConfig::default())
+    let config = crate::config::PartialConfig::default();
+
+    let doc = kdl::se::to_document(&config)
         .into_diagnostic()
         .map_err(KdlFmtError::SerializeConfig)?;
 

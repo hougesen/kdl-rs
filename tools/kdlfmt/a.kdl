@@ -1,0 +1,4 @@
+world {
+    child "3"
+    child "4"
+}

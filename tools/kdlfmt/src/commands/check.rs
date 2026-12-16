@@ -29,7 +29,8 @@ pub fn run_from_args(
     config: &kdl::FormatConfig<'_>,
 ) -> Result<(), KdlFmtError> {
     let files = find_files_to_handle(args.input.as_slice());
-    let file_count = files.len();
+
+    let mut formatted_file_count = 0;
 
     for file_path in files {
         let input = std::fs::read_to_string(&file_path).map_err(KdlFmtError::ReadFile)?;
@@ -41,10 +42,12 @@ pub fn run_from_args(
 
         if formatted != input {
             print_check_changed_file(&file_path);
+
+            formatted_file_count += 1;
         }
     }
 
-    if file_count == 0 {
+    if formatted_file_count == 0 {
         Ok(())
     } else {
         Err(KdlFmtError::CheckModeChanges)
