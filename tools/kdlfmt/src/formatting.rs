@@ -17,11 +17,8 @@ pub fn parse_kdl(
         None => match KdlDocument::parse_v2(input) {
             Ok(v2) => Ok((v2, KdlVersion::V2)),
             // Try v1 as fallback
-            Err(v2_error) => match KdlDocument::parse_v1(input) {
-                Ok(v1) => Ok((v1, KdlVersion::V1)),
-                // Return v2 error if both fail
-                Err(_) => Err(v2_error.into()),
-            },
+            Err(v2_error) => KdlDocument::parse_v1(input)
+                .map_or_else(|_| Err(v2_error.into()), |v1| Ok((v1, KdlVersion::V1))),
         },
     }
 }
