@@ -8,7 +8,7 @@ const KDL_FILE_EXTENSION: &str = "kdl";
 // TODO: We should probably add a parameter to disable recursive traversal.
 #[inline]
 pub fn find_files_to_handle(input_paths: &[String]) -> Vec<std::path::PathBuf> {
-    let walker = setup_walker(input_paths.iter().map(std::path::PathBuf::from).collect());
+    let walker = setup_walker(input_paths);
 
     walker
         .into_iter()
@@ -23,13 +23,17 @@ pub fn find_files_to_handle(input_paths: &[String]) -> Vec<std::path::PathBuf> {
 }
 
 #[inline]
-fn setup_walker(mut paths: Vec<std::path::PathBuf>) -> core::iter::Flatten<ignore::Walk> {
-    let path = paths.pop().unwrap_or_else(|| std::path::PathBuf::from("."));
+fn setup_walker(paths: &[String]) -> core::iter::Flatten<ignore::Walk> {
+    let path = paths
+        .first()
+        .map_or_else(|| std::path::PathBuf::from("."), std::path::PathBuf::from);
 
     let mut walker = ignore::WalkBuilder::new(path);
 
-    for path in paths {
-        walker.add(path);
+    if paths.len() > 1 {
+        for path in paths.iter().skip(1) {
+            walker.add(std::path::PathBuf::from(path));
+        }
     }
 
     walker

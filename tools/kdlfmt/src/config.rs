@@ -140,18 +140,16 @@ impl PartialConfig {
                     .ok()
                     .map(|indent_style| matches!(indent_style, ec4rs::property::IndentStyle::Tabs));
 
-                let indent_size = properties
-                    .get::<ec4rs::property::IndentSize>()
-                    .ok()
-                    .and_then(|value| match value {
-                        ec4rs::property::IndentSize::Value(value) => Some(value),
-                        ec4rs::property::IndentSize::UseTabWidth => properties
-                            .get::<ec4rs::property::TabWidth>()
-                            .ok()
-                            .map(|x| match x {
-                                ec4rs::property::TabWidth::Value(value) => value,
-                            }),
-                    });
+                let indent_size = match properties.get::<ec4rs::property::IndentSize>() {
+                    Ok(ec4rs::property::IndentSize::Value(value)) => Some(value),
+                    Ok(ec4rs::property::IndentSize::UseTabWidth) => {
+                        match properties.get::<ec4rs::property::TabWidth>() {
+                            Ok(ec4rs::property::TabWidth::Value(value)) => Some(value),
+                            Err(_) => None,
+                        }
+                    }
+                    Err(_) => None,
+                };
 
                 Self {
                     indent_size,
