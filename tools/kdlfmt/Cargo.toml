@@ -23,7 +23,7 @@ kdl = { workspace = true, features = ["serde", "v1"] }
 log = "0.4.33"
 miette = { workspace = true, features = ["fancy", "serde"] }
 serde = { workspace = true, features = ["derive"] }
-thiserror = "2.0.21"
+thiserror = { workspace = true }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
