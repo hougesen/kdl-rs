@@ -2,6 +2,10 @@ use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum KdlFmtError {
+    #[error("Found changes while running in check mode")]
+    CheckModeChanges,
+    #[error("A config already exists in this directory")]
+    ConfigAlreadyExist,
     #[error("I/O Error while {context} at {path:?}:\n{source}")]
     IoPath {
         path: PathBuf,
@@ -19,12 +23,8 @@ pub enum KdlFmtError {
         path: Option<PathBuf>,
         report: miette::Error,
     },
-    #[error("Error serializing config - {report:?}")]
-    SerializeKdl { report: miette::Error },
     #[error("Error reading input from stdin - {source}")]
     ReadStdin { source: std::io::Error },
-    #[error("Found changes while running in check mode")]
-    CheckModeChanges,
-    #[error("A config already exists in this directory")]
-    ConfigAlreadyExist,
+    #[error("Error serializing config - {report:?}")]
+    SerializeKdl { report: miette::Error },
 }

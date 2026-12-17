@@ -3,7 +3,7 @@ use miette::IntoDiagnostic;
 use crate::{cli::InitCommandArguments, error::KdlFmtError, formatting::format_kdl};
 
 pub fn run(args: &InitCommandArguments) -> Result<(), KdlFmtError> {
-    let config_path = std::path::Path::new(crate::config::Config::filename());
+    let config_path = std::path::Path::new(crate::config::Config::FILENAME);
 
     if !args.force
         && config_path

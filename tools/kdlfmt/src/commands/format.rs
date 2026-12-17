@@ -6,6 +6,8 @@ use crate::{
     terminal::{print_format_changed_file, print_format_finished, print_format_unchanged_file},
 };
 
+/// Run the formatting subcommand with the file to format being passed in via stdin.
+// TODO: Add an option that allows writing the formatted output to specific location.
 fn run_from_stdin(
     args: &FormatCommandArguments,
     config: &kdl::FormatConfig<'_>,
@@ -22,6 +24,9 @@ fn run_from_stdin(
     Ok(())
 }
 
+/// Run the formatting subcommand with the paths to the files to format being provided as arguments.
+///
+/// Each path is individually checked, while directories are walked through recursively.
 fn run_from_args(
     args: &FormatCommandArguments,
     config: &kdl::FormatConfig<'_>,
@@ -68,6 +73,7 @@ fn run_from_args(
     Ok(())
 }
 
+/// Helper wrapper that decides whether we should read from stdin or check specific files
 pub fn run(args: &FormatCommandArguments, config: &kdl::FormatConfig) -> Result<(), KdlFmtError> {
     if args.stdin || (args.input.len() == 1 && args.input.first().is_some_and(|v| v == "-")) {
         run_from_stdin(args, config)

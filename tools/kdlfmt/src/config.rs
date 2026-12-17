@@ -7,6 +7,9 @@ pub struct Config {
 }
 
 impl Config {
+    /// The name of the default kdlfmt config file.
+    pub const FILENAME: &str = "kdlfmt.kdl";
+
     #[inline]
     pub fn load(path: Option<&std::path::Path>) -> Result<Self, KdlFmtError> {
         let partial_config = PartialConfig::load(path)?;
@@ -16,32 +19,36 @@ impl Config {
         })
     }
 
+    /// Return the indentation prefix for a given width and type.
     #[inline]
     fn construct_indent(use_tabs: Option<bool>, indent_size: Option<usize>) -> String {
         let use_tabs = use_tabs.unwrap_or_default();
 
         let indent_size = indent_size.unwrap_or(if use_tabs { 1 } else { 4 });
 
-        (0..indent_size)
-            .map(|_| if use_tabs { '\t' } else { ' ' })
-            .collect::<String>()
+        let ch = if use_tabs { '\t' } else { ' ' };
+
+        core::iter::repeat_n(ch, indent_size).collect::<String>()
     }
 
     #[inline]
     pub fn get_formatter_config(&self) -> kdl::FormatConfig<'_> {
         kdl::FormatConfigBuilder::new().indent(&self.indent).build()
     }
-
-    #[inline]
-    pub const fn filename() -> &'static str {
-        "kdlfmt.kdl"
-    }
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
 pub struct PartialConfig {
+    /// Width of a single level of indentation.
+    ///
+    /// Defaults to `1` (tab) when `use_tabs` is `true`.
+    ///
+    /// Defaults to `4` (spaces) when `use_tabs` is `false`.
     indent_size: Option<usize>,
 
+    /// Indent with tabs instead of spaces.
+    ///
+    /// Set to `false` by default.
     use_tabs: Option<bool>,
 }
 
@@ -56,6 +63,14 @@ impl Default for PartialConfig {
 }
 
 impl PartialConfig {
+    /// Attempts to load a [`Config`] from a given path.
+    ///
+    /// If no path is specified, we fall back to the default config name (`kdlfmt.kdl`) in the current
+    /// directory.
+    ///
+    /// If a default config isn't found, the code looks for an EditorConfig instead.
+    ///
+    /// If that isn't found either, we fallback to the default config.
     #[inline]
     fn load(path: Option<&std::path::Path>) -> Result<Self, KdlFmtError> {
         if let Some(config_from_path) = path.map(Self::load_from_specific_path) {
@@ -73,6 +88,9 @@ impl PartialConfig {
         Ok(Self::default())
     }
 
+    /// Load a [`Config`] from the specified path.
+    ///
+    /// A
     #[inline]
     fn load_from_specific_path(path: &std::path::Path) -> Result<Self, KdlFmtError> {
         let contents = std::fs::read_to_string(path).map_err(|source| KdlFmtError::IoPath {
@@ -91,7 +109,7 @@ impl PartialConfig {
 
     #[inline]
     fn load_config_from_kdlfmt_kdl() -> Result<Option<Self>, KdlFmtError> {
-        let path = std::path::Path::new(Config::filename());
+        let path = std::path::Path::new(Config::FILENAME);
 
         if let Ok(contents) = std::fs::read_to_string(path) {
             return kdl::de::from_str(&contents)
@@ -105,6 +123,13 @@ impl PartialConfig {
         Ok(None)
     }
 
+    /// Return the config that applies for a file at the given `path`, if an EditorConfig is present.
+    ///
+    /// The following properties are deduced from the editorconfig:
+    ///
+    /// - `indent_style`
+    /// - `indent_size`
+    /// - `tab_width`
     #[inline]
     fn load_config_from_editorconfig(path: Option<&std::path::Path>) -> Option<Self> {
         ec4rs::properties_of(path.unwrap_or_else(|| std::path::Path::new("dummy.kdl")))

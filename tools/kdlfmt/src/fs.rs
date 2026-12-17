@@ -2,6 +2,10 @@ const KDLFMT_IGNORE_FILE_NAME: &str = ".kdlfmtignore";
 
 pub const KDL_FILE_EXTENSION: &str = "kdl";
 
+/// Traverses through all given paths.
+///
+/// Directories are traversed recursively.
+// TODO: We should probably add a parameter to disable recursive traversal.
 pub fn find_files_to_handle(input_paths: &[String]) -> Vec<std::path::PathBuf> {
     let mut files = Vec::new();
 
@@ -21,20 +25,11 @@ pub fn find_files_to_handle(input_paths: &[String]) -> Vec<std::path::PathBuf> {
         let walker = setup_walker(folders);
 
         for entry in walker {
-            let file_path = entry.path();
-
-            if !file_path.is_file() {
+            if !is_kdl_file(&entry) {
                 continue;
             }
 
-            if file_path
-                .extension()
-                .is_none_or(|ft| ft != KDL_FILE_EXTENSION)
-            {
-                continue;
-            }
-
-            files.push(file_path.to_path_buf());
+            files.push(entry.into_path());
         }
     }
 
@@ -57,4 +52,21 @@ fn setup_walker(mut paths: Vec<std::path::PathBuf>) -> core::iter::Flatten<ignor
         .add_custom_ignore_filename(KDLFMT_IGNORE_FILE_NAME)
         .build()
         .flatten()
+}
+
+/// Returns whether a walked entry is a kdl file that should be processed.
+#[inline]
+fn is_kdl_file(entry: &ignore::DirEntry) -> bool {
+    let path = entry.path();
+
+    // Only parse files
+    if !path.is_file() {
+        return false;
+    }
+
+    // In case of `depth == 0`, this file was explicitly specified and should always be linted.
+    entry.depth() == 0 ||
+    // For all cases where a directory is walked (i.e. `depth >= 1`), only `.kdl` files should be
+    // checked.
+        path.extension().is_some_and(|ft| ft == KDL_FILE_EXTENSION)
 }
