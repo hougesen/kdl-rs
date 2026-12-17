@@ -18,7 +18,7 @@ clap_complete_nushell = "4.6.3"
 console = "0.16.8"
 ec4rs = "1.2.0"
 env_logger = "0.11.13"
-ignore = "0.4.33"
+ignore = "0.4.35"
 kdl = { workspace = true, features = ["serde", "v1"] }
 log = "0.4.33"
 miette = { workspace = true, features = ["fancy", "serde"] }
